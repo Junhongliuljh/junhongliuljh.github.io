@@ -1,0 +1,64 @@
+---
+layout: default
+---
+<section class="intro" aria-labelledby="name">
+  <div>
+    <div class="eyebrow">Research notes</div>
+    <h1 id="name">{{ site.author | escape }}</h1>
+    <p>{{ site.description | escape }}。</p>
+  </div>
+  <svg id="field" viewBox="0 0 320 180" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1"></svg>
+</section>
+<section id="notes" aria-labelledby="latest">
+  <div class="section-head">
+    <h2 id="latest">全部文章</h2>
+    <label class="search" hidden>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M16 16l5 5"/></svg>
+      <input type="search" aria-label="搜索文章" placeholder="搜索文章或标签" autocomplete="off">
+    </label>
+  </div>
+  {% for entry in site.posts %}
+    <article class="note">
+      <div class="meta"><time datetime="{{ entry.date | date_to_xmlschema }}">{{ entry.date | date: '%Y.%m.%d' }}</time>
+        {% for tag in entry.tags %}<span>{{ tag | escape }}</span>{% endfor %}
+      </div>
+      <h3><a href="{{ entry.url | relative_url }}">{{ entry.title | escape }}</a></h3>
+      {% if site.show_excerpts %}<p>{{ entry.description | default: entry.excerpt | strip_html | normalize_whitespace | truncate: 150 | escape }}</p>{% endif %}
+    </article>
+  {% else %}
+    <p>还没有发布文章。</p>
+  {% endfor %}
+  <p id="empty" role="status" hidden>没有找到匹配的文章，试试其他关键词。</p>
+</section>
+<script>
+  const search = document.querySelector('.search');
+  const notes = Array.from(document.querySelectorAll('.note'));
+  search.hidden = !notes.length;
+  search.querySelector('input').addEventListener('input', event => {
+    const words = event.target.value.toLowerCase().trim().split(/\s+/);
+    for (const note of notes) {
+      const text = note.textContent.toLowerCase();
+      note.hidden = !words.every(word => text.includes(word));
+    }
+    document.querySelector('#empty').hidden = notes.some(note => !note.hidden);
+  });
+
+  // Project a smooth two-peak surface onto the page, one slice at a time.
+  const field = document.querySelector('#field');
+  for (let i = 0; i <= 32; i++) {
+    const v = i / 16 - 1;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    let d = '';
+    for (let j = 0; j <= 100; j++) {
+      const u = j / 50 - 1;
+      const z = 101 * Math.exp(-9*(u-.17)**2 - 3*(v+.22)**2)
+              + 48 * Math.exp(-15*(u+.49)**2 - 5*(v-.24)**2);
+      const x = 160 + u*121 + v*29;
+      const y = 122 + v*36 - u*14 - z;
+      d += (j ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    line.setAttribute('d', d);
+    line.setAttribute('opacity', .24 + .022*i);
+    field.appendChild(line);
+  }
+</script>
