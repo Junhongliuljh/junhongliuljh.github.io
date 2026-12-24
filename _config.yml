@@ -1,0 +1,16 @@
+title: Junhong's Blog
+
+description: 记录关于大模型、Agent、具身智能的研究与思考
+
+author: Junhong Liu
+
+theme: minima
+
+lang: zh-CN
+
+timezone: Asia/Beijing
+show_excerpts: true
+
+plugins:
+  - jekyll-feed
+  - jekyll-seo-tag
