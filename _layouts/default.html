@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="{{ site.lang | default: 'zh-CN' }}">
+  {% include head.html %}
+  <body>
+    <style>
+      :root{--bg:#fcfcf9;--ink:#172824;--muted:#556662;--line:#dce4df;--accent:#006959;--soft:#e4f3ec;--serif:Georgia,'Times New Roman','Songti SC',serif;color-scheme:light}
+      html.dark{--bg:#141c1c;--ink:#f1f5ef;--muted:#acbebb;--line:#314440;--accent:#7cdfc5;--soft:#203d36;color-scheme:dark}
+      *{box-sizing:border-box}
+      [hidden]{display:none!important}
+      body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;min-height:100vh}
+      a,a:visited{color:var(--accent);text-underline-offset:4px}
+      a:hover{color:var(--accent);text-decoration:underline}
+      .shell{width:min(900px,89%);margin:0 auto}
+      .top,.bottom,.section-head,.intro,.meta,.brand,nav,.search{display:flex;align-items:center}
+      .top,.bottom,.section-head,.intro{justify-content:space-between}
+      .top{padding:25px 0;border-bottom:1px solid var(--line)}
+      nav{gap:23px;font-size:14px;font-weight:500}
+      .brand,.brand:visited,nav a,nav a:visited,.note a,.note a:visited{color:var(--ink)}
+      .brand{font:700 22px var(--serif);letter-spacing:-.6px;gap:10px}
+      .brand:hover,.note a:hover{text-decoration:none;color:var(--accent)}
+      .brand svg{color:var(--accent)}
+      #mode{display:grid;place-items:center;background:none;color:var(--ink);border:0;cursor:pointer;padding:5px}
+      #mode:hover{color:var(--accent)}
+      .dark #mode svg{transform:rotate(180deg)}
+      main{flex:1;min-width:0}
+      .intro{gap:20px;padding:60px 0 65px}
+      .intro h1{font:normal clamp(47px,6vw,68px)/1.15 var(--serif);letter-spacing:-.048em;margin:12px 0 16px}
+      .eyebrow{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.17em;text-transform:uppercase;color:var(--accent)}
+      .intro p,.note p{color:var(--muted);margin:0;line-height:1.9}
+      #field{width:37%;flex:none;color:var(--accent)}
+      .section-head{border-bottom:1.5px solid var(--ink);padding-bottom:15px;gap:12px}
+      .section-head h2{margin:0;font-weight:600;font-size:21px;letter-spacing:.025em}
+      .search{border:1px solid var(--line);border-radius:7px;padding:4px 10px;gap:8px;color:var(--muted)}
+      .search:focus-within{border-color:var(--accent)}
+      .search input{font:inherit;font-size:14px;color:var(--ink);background:transparent;outline:0;border:0;width:155px;height:26px;padding:0}
+      .search input::placeholder{color:var(--muted)}
+      .note{position:relative;padding:29px 40px 30px 0;border-bottom:1px solid var(--line)}
+      .meta{color:var(--muted);font:13px/1.6 ui-monospace,monospace;gap:10px;flex-wrap:wrap}
+      .meta time{margin-right:5px}
+      .meta span{color:var(--accent);background:var(--soft);font-size:12px;padding:1px 7px;border-radius:4px}
+      .note h3{font-size:clamp(21px,3vw,26px);font-weight:600;line-height:1.5;margin:12px 0 8px;overflow-wrap:anywhere}
+      .note a:before{content:'';position:absolute;inset:0}
+      .note a:after{content:'→';position:absolute;right:3px;color:var(--accent);font-weight:400;transition:transform .2s}
+      .note a:hover:after{transform:translateX(3px)}
+      #empty{padding:26px 0}
+      .post,.back{max-width:740px;margin:0 auto;overflow-wrap:anywhere}
+      .back{display:block;margin-top:40px;margin-bottom:25px;font-size:14px}
+      .post-title{font-weight:650;font-size:clamp(29px,4.5vw,42px);line-height:1.35;letter-spacing:-.02em;margin-bottom:16px}
+      .post-meta,.bottom{color:var(--muted);font-size:14px}
+      .post-header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+      .post-content{font-size:17px;line-height:1.95}
+      .post-content h2,.post-content h3{line-height:1.5;font-weight:600;margin:1.65em 0 .65em;letter-spacing:normal}
+      .post-content h2{font-size:1.45em}.post-content h3{font-size:1.2em}
+      .post-content p{margin-bottom:1.25em}
+      .post-content a{text-decoration:underline}
+      .post-content blockquote{font-style:normal;letter-spacing:0;color:var(--muted);border-color:var(--accent)}
+      .post-content code{font: .88em/1.7 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border:0;padding:2px 5px}
+      .post-content pre,.post-content pre code,.post-content .highlight{background:#eff4f3;color:#132623;border:0}
+      .post-content pre{border-radius:8px;padding:17px 20px;overflow-x:auto;line-height:1.55}
+      .post-content pre code{padding:0}.post-content table{display:block;overflow-x:auto;color:var(--ink)}
+      .post-content th,.post-content tr:nth-child(even){background:var(--soft)}
+      .bottom{margin-top:76px;border-top:1px solid var(--line);padding:24px 0 30px;font-size:13px}
+      @media(max-width:680px){.top{padding:20px 0}.brand{font-size:19px;gap:6px}.brand svg{width:23px}nav{gap:12px;font-size:13px}.intro{padding:46px 0;position:relative}.intro p{font-size:15px}.intro h1{font-size:42px}#field{position:absolute;right:0;top:47px;width:25%;opacity:.75}.section-head h2{font-size:19px}.search input{width:114px}.note{padding:24px 0}.note a:after{display:none}.post-content{font-size:16px}.bottom{margin-top:54px}}
+      @media(max-width:440px){#field{display:none}.brand svg{display:none}nav{gap:9px}.intro h1{font-size:44px}}
+    </style>
+    <script>
+      const root = document.documentElement;
+      let dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      try { dark = (localStorage.getItem('jl-theme') || (dark ? 'dark' : 'light')) === 'dark'; } catch {}
+      root.classList.toggle('dark', dark);
+    </script>
+    {% assign home = '/' | relative_url %}
+    <header class="shell top">
+      <a href="{{ home }}" class="brand">
+        <svg width="30" height="30" viewBox="0 0 32 32" role="presentation" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M2 20Q9 20 13 10T30 6M2 25Q12 25 17 15T30 12M6 29Q16 29 21 20T30 18"/></svg>
+        {{ site.title | escape }}
+      </a>
+      <nav aria-label="主导航">
+        <a href="https://github.com/{{ site.github_username }}">GitHub</a>
+        <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+        <button type="button" aria-label="深色模式" id="mode" title="切换明暗主题"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
+      </nav>
+    </header>
+    <main class="shell">
+      {% if page.layout == 'post' %}<a href="{{ home }}#notes" class="back">← 全部文章</a>{% endif %}
+      {{ content }}
+    </main>
+    <footer class="shell bottom"><span>© {{ site.time | date: '%Y' }} {{ site.author | escape }}</span><a href="{{ home }}">博客首页 ↑</a></footer>
+    <script>
+      const mode = document.getElementById('mode');
+      mode.setAttribute('aria-pressed', String(dark));
+      mode.addEventListener('click', () => {
+        dark = root.classList.toggle('dark');
+        mode.setAttribute('aria-pressed', String(dark));
+        try { localStorage.setItem('jl-theme', dark ? 'dark' : 'light'); } catch {}
+      });
+    </script>
+    {% if page.math %}<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>{% endif %}
+  </body>
+</html>
