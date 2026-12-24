@@ -1,16 +1,22 @@
 title: Junhong's Blog
-
 description: 记录关于大模型、Agent、具身智能的研究与思考
-
 author: Junhong Liu
+github_username: Junhongliuljh
+url: "https://junhongliuljh.github.io"
+baseurl: "/junhong-liu.github.io"
+lang: zh-CN
+timezone: Asia/Shanghai
 
 theme: minima
-
-lang: zh-CN
-
-timezone: Asia/Beijing
+minima:
+  date_format: "%Y-%m-%d"
 show_excerpts: true
+permalink: /posts/:year/:month/:day/:title/
+future: false
 
 plugins:
   - jekyll-feed
   - jekyll-seo-tag
+
+exclude:
+  - README.md
