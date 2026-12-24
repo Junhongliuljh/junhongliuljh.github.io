@@ -3,7 +3,7 @@ description: 记录关于大模型、Agent、具身智能的研究与思考
 author: Junhong Liu
 github_username: Junhongliuljh
 url: "https://junhongliuljh.github.io"
-baseurl: "/junhong-liu.github.io"
+baseurl: ""
 lang: zh-CN
 timezone: Asia/Shanghai
 
@@ -17,6 +17,18 @@ future: false
 plugins:
   - jekyll-feed
   - jekyll-seo-tag
+  - jekyll-redirect-from
+
+# Preserve links shared before the move to the user site.
+defaults:
+  - scope:
+      path: "index.html"
+    values:
+      redirect_from: /junhong-liu.github.io/
+  - scope:
+      path: "_posts/2026-12-24-understanding-attention.md"
+    values:
+      redirect_from: /junhong-liu.github.io/posts/2026/12/24/understanding-attention/
 
 exclude:
   - README.md
