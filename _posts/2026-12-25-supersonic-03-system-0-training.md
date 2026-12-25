@@ -206,4 +206,4 @@ print(round(steps / 50 / 3600, 1))    # 69.9 小时
 
 资料链接　[项目页与仿真演示](https://nvlabs.github.io/SuperSONIC/) · [技术报告与训练配置](https://nvlabs.github.io/SuperSONIC/SuperSONIC_v0.pdf)
 
-[← 第二章 · 动作跟踪](/supersonic/motion-tracking/)　·　[返回系列目录](/supersonic/)
+[← 第二章 · 动作跟踪](/supersonic/motion-tracking/)　·　[返回系列目录](/supersonic/)　·　[第四章 · Motion Token 与 Intention Token →](/supersonic/action-tokens/)
