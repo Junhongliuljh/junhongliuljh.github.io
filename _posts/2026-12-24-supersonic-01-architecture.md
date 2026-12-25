@@ -57,8 +57,6 @@ robot.send(body=q_cmd, grippers=(left, right))
 
 我把机器人停在柜门前，给相机画面里的把手点一个点。只看这个点，它既可以表示「拉开」，也可以表示「推上」。反过来，只有「拉开」两个字，画面里上下两排抽屉，它又该拉哪一个？
 
-<figure id="ss-1.4" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 232" role="img" aria-label="同一个把手，两种相反的指令" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">示意　同一个把手，两种相反的指令</text><rect x="135" y="52" width="230" height="44" rx="9" fill="#d4ebe4"/><text x="250" y="80" fill="#193f3b">头部相机里的把手位置</text><path d="M250 96V110H128V124M250 110H372V124" fill="none" stroke="#397970" stroke-width="2"/><rect x="12" y="124" width="231" height="44" rx="9" fill="#fae6cb"/><text x="127.5" y="152" fill="#193f3b">打开 · 抓住后向外拉</text><rect x="257" y="124" width="231" height="44" rx="9" fill="#dae7f7"/><text x="372.5" y="152" fill="#193f3b">关上 · 接触后向内推</text><text x="128" y="201" fill="#193f3b">需要给门扇让出空间</text><text x="372" y="201" fill="#193f3b">需要跟着把手向前送</text></svg></div><figcaption style="margin-top:8px;font-size:.92em">同一个视觉点可以对应相反的运动。具体用哪只手、脚怎么站，还取决于画面与身体状态。</figcaption></figure>
-
 把技能和视觉点一起传下去，才同时给出了动作方向和作用对象。拿起瓶子时，点落在要抓的物体上。放下瓶子时，点要落在准备放置的位置。虽然都是一个像素坐标，下一步该让夹爪合上还是松开，得结合技能来读。
 
 还有个容易忽略的问题。人点完以后，机器人往前挪了一步，原来的像素很可能已经落到柜门的木板上了。项目在这类操作中用 TAPNext++ 跟踪目标点。头部相机能看到手、柜门和周边的相对关系，手伸到把手前挡住视线时，腕部相机还能补充近处的画面。
@@ -135,17 +133,15 @@ print(old.index(step), new.index(step))  # 12 2
 
 这里还有一个我最初没分清的地方。训练底层控制器时，可以从已知参考轨迹里取出未来的目标点。轮到视觉策略在一段新楼梯前执行时，系统并没有一份标准答案等着查询。此时提供给控制器的两类表示由 System 1 结合当前观测预测。训练时能构造监督信号，和运行时提前知道真实未来，是两件事。
 
-### 把「目标固定」变成一道可以动手算的题
+### 从世界坐标换到身体坐标
 
 我把前进方向记作一条数轴。计划中的骨盆位置是 0，台阶上的目标是 30 厘米。假设身体实际只到了 −5 厘米，从身体出发再走 30 厘米，脚会落在 25 厘米处。要抵达原来那个目标，当前的相对位移应当是 **30 − (−5) = 35 厘米**。
 
-<figure id="ss-1.3" style="margin:1.8em 0 2em;line-height:1.65"><div style="border-radius:13px;background:#f5f8f5;color:#173b38;overflow:hidden;border:1px solid #c9dad4"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 302" role="img" aria-label="身体偏了，台阶上的目标留在原地" style="width:100%;max-width:640px;display:block;margin:auto;font-family:system-ui,'PingFang SC',sans-serif"><text x="22" y="34" font-size="16" fill="#067567" font-weight="700" text-anchor="start">图 1.3</text><text x="86" y="34" font-size="19" fill="#173b38" font-weight="700" text-anchor="start">身体偏了，台阶上的目标留在原地</text><path d="M22 51H478" stroke="#c4d5d0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" /><text x="26" y="84" font-size="16" fill="#4b6364" font-weight="550" text-anchor="start">俯视简图 · 前进方向向右</text><path d="M348 79L461 79" stroke="#4b6364" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" /><path transform="translate(467 79) rotate(0)" d="M0 0L-9 -4L-9 4Z" fill="#4b6364"/><rect x="280" y="102" width="178" height="169" rx="5" fill="#d7eee6"/><text x="368" y="127" font-size="16" fill="#067567" font-weight="650" text-anchor="middle">目标踏面</text><path d="M370 136V267" stroke="#067567" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/><circle cx="370" cy="189" r="9" fill="#ffffff" stroke="#067567" stroke-width="3"/><g id="ss-pelvis" transform="translate(-35 0)"><circle cx="160" cy="189" r="20" fill="#345e94" stroke="none" stroke-width="2"/><path d="M156 180l12 9-12 9" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" /><text x="160" y="156" font-size="16" fill="#345e94" font-weight="700" text-anchor="middle">骨盆</text><path d="M160 214V249H370V236" stroke="#ad4528" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/><g transform="translate(370 233)"><path d="M-19 -21H-4L1 -10Q7 -7 16 -6Q22 -4 21 0H-19Z" stroke="#ad4528" stroke-width="2" fill="#ad4528" stroke-linecap="round" stroke-linejoin="round" /><path d="M-18 -4H19" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" /></g></g><line id="ss-length" x1="125" x2="370" y1="189" y2="189" stroke="#067567" stroke-width="3"/><circle cx="370" cy="189" r="5" fill="#067567" stroke="none" stroke-width="2"/><text x="25" y="292" font-size="15" fill="#345e94" font-weight="600" text-anchor="start">蓝色为身体位置</text><text x="475" y="292" font-size="15" fill="#ad4528" font-weight="600" text-anchor="end">橙色为固定步长的落点</text></svg><div style="padding:10px 6% 20px;font-size:15px"><label for="ss-offset" style="display:block;font-weight:650">拖动改变骨盆偏差（负值表示落后）</label><input id="ss-offset" type="range" min="-12" max="12" value="-5" step="1" style="width:100%;margin:10px 0;accent-color:#067567;cursor:pointer"><output for="ss-offset" style="display:block;font-variant-numeric:tabular-nums">落后 5 cm，目标相距 35 cm。</output></div><script>(function(){const el=document.getElementById('ss-offset'),scope=el.closest('figure'),output=scope.querySelector('output');function update(){const v=Number(el.value);scope.querySelector('#ss-pelvis').setAttribute('transform','translate('+(7*v)+' 0)');scope.querySelector('#ss-length').setAttribute('x1',160+7*v);output.textContent=(v===0?'正好对齐':(v>0?'超前 ':'落后 ')+Math.abs(v)+' cm')+'　·　目标相距 '+(30-v)+' cm　·　固定走 30 cm 后相差 '+Math.abs(v)+' cm。';}el.addEventListener('input',update);update()})()</script></div><figcaption style="margin-top:.65em;font-size:.88em;color:var(--muted)">沿前进方向的一维示意。绿线终点是固定目标。橙色脚印为方便对照向下错开，读图时只比较横坐标。</figcaption></figure>
-
-试着把滑块从 −5 推到 +5。橙色脚印会从目标左侧跑到右侧，绿色线段则从 35 厘米缩到 25 厘米。这里算出来的是相对目标。至于机器人能否一步够到、是否要先换支撑脚，还要看身体和接触条件。
+这 35 厘米描述的是目标相对骨盆的位置。机器人能否一步够到，还要看当时的支撑脚和身体姿态。
 
 如果机器人同时转了身，减完位置还要做一次旋转。举个例子，原本正前方的固定目标，在机器人原地向左转了 90 度后，就到了身体右侧。目标没动，控制器需要接收的方向却完全变了。
 
-我把滑块背后的减法扩展到平面上。约定身体坐标的第一项是向前，第二项是向左，单位都是厘米。这段和上面的时间算例都能独立运行，实际系统还要处理三维姿态和多个身体部位。
+把这个例子扩展到平面上，我用两个分量表示目标相对身体的位置，第一项向前，第二项向左，单位都是厘米。
 
 ~~~python
 from math import cos, sin, radians
