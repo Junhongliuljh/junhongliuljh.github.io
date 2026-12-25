@@ -102,7 +102,7 @@ def motion_at(ref, t, heading):
 
 答案藏在表格脚注里。每只手除这 90 个值以外，还拼接了 90 个相对当前手部位姿的差值。报告说明，在这里采用的手部坐标系下，这两组值重合。于是存储形状是 **2 × (90 + 90) = 360**。多出来的数字没有把预测窗口再延长一倍。
 
-全局轨迹的 420 则是 14 个身体部位、10 个时刻，每处各 3 个位置坐标。目标可以固定在世界里的某级台阶上，送给控制器时再相对于当前骨盆位置和航向表达。脚少走了五厘米，同一个台阶就会在新的身体坐标里远五厘米。[第一章的落脚滑块](/supersonic/architecture/#ss-1.3)可以直接看到这个变化。
+全局轨迹的 420 则是 14 个身体部位、10 个时刻，每处各 3 个位置坐标。目标可以固定在世界里的某级台阶上，送给控制器时再相对于当前骨盆位置和航向表达。脚少走了五厘米，同一个台阶就会在新的身体坐标里远五厘米。
 
 ### 没给目标，和目标恰好为零
 
@@ -110,16 +110,14 @@ def motion_at(ref, t, heading):
 
 所以报告里另外放了两个标记，分别说明手部轨迹和全局轨迹是否提供。训练开始一段新尝试时就决定这两路条件是否存在。比如[表 1](https://nvlabs.github.io/SuperSONIC/SuperSONIC_v0.pdf#page=23)里的开抽屉任务，每次都给手部轨迹，全局轨迹和夹爪条件各有一半概率提供。即使没把夹爪命令送入意图编码器，参考仍然会驱动夹爪。**让身体控制器知道夹爪准备怎么动，和真正让夹爪闭合，是两条不同的路径。**
 
-## 四、为什么叫 Token？拖动一个坐标试试
+## 四、FSQ 怎样把动作编码成 Token？
 
 我习惯了语言模型里的 Token，看到这个词，第一反应是去找哪一个编号代表「拉抽屉」。在这里找不到这样的动作词典。SuperSONIC 使用有限标量量化（FSQ），把编码器输出的各个坐标限制在一定范围，再分别舍入到 32 个等级之一。
 
-为了看清这一步，我先把一个坐标归一化到 0 和 1 之间。下图里橙点可以连续移动，绿色条只能落在 32 个位置上。
-
-<figure id="ss-4.3" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 214" role="img" aria-label="一个连续坐标，落在哪一档？" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 4.3　一个连续坐标，落在哪一档？</text><text x="250" y="63" fill="#193f3b">输入坐标（已归一化）</text><path d="M33 93H467" stroke="#507973" fill="none" stroke-width="2"/><circle id="ss4raw" cx="163.2" cy="93" r="7" fill="#ab551d"/><path id="ss4line" d="M163.2 101L159 139" stroke="#ab551d" stroke-dasharray="4 3" stroke-width="2"/><rect x="29" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="43" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="57" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="71" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="85" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="99" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="113" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="127" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="141" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="155" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="169" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="183" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="197" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="211" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="225" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="239" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="253" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="267" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="281" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="295" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="309" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="323" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="337" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="351" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="365" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="379" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="393" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="407" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="421" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="435" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="449" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect x="463" y="140" width="8" height="20" rx="3" fill="#a5c9c0"/><rect id="ss4level" x="155" y="136" width="8" height="28" rx="3" fill="#17685c"/><text x="33" y="186" fill="#193f3b">0</text><text x="467" y="186" fill="#193f3b">31</text><text id="ss4read" x="250" y="196" font-weight="bold">0.300 × 31 = 9.30 → 第 9 档</text></svg><label style="display:block;padding:0 6% 12px">拖动输入，观察橙点和绿色档位<input id="ss4slider" type="range" min="0" max="1000" value="300" step="1" style="width:100%;accent-color:#27695d"></label><script>(function(){function get(k){return document.getElementById("ss4"+k)}get("slider").oninput=function(){var x=Number(this.value)/1000,k=Math.round(x*31),a=33+434*x,b=33+14*k;get("raw").setAttribute("cx",a);get("line").setAttribute("d","M"+a+" 101L"+b+" 139");get("level").setAttribute("x",b-4);get("read").textContent=x.toFixed(3)+" × 31 = "+(31*x).toFixed(3)+" → 第 "+k+" 档"}})();</script></div><figcaption style="margin-top:8px;font-size:.92em">只演示单个坐标的舍入，档位从 0 编到 31。为方便手算，图中省略了编码器的限幅和实际数值映射。</figcaption></figure>
+下面用一个归一化到 [0, 1] 的坐标说明舍入规则。实际编码器还会先对输入限幅。
 
 ~~~python
-# 可运行的 Python，复现图中的简化量化规则
+# 简化的单坐标量化，档位从 0 到 31
 from math import floor
 
 def level(x):
@@ -166,8 +164,6 @@ if has_human_pair:
 ## 六、开抽屉时，Intention Token 为什么可以不变？
 
 前面讲了这么多手部轨迹，我原先很自然地以为，视觉策略看到把手往右挪了，就会预测一串向右修正的 c。把报告里两处训练说明对在一起，我才发现这句话把两个阶段混到了一起。
-
-<figure id="ss-4.4" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 285" role="img" aria-label="System 1 的示范标签随时间怎么变？" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 4.4　System 1 的示范标签随时间怎么变？</text><text x="291" y="65" fill="#193f3b">时刻 0　　　时刻 1　　　时刻 2</text><text x="66" y="101" fill="#193f3b">开抽屉 · z</text><rect x="130" y="74" width="111" height="42" rx="8" fill="#dbede7"/><text x="185.5" y="101" fill="#193f3b">z[0]</text><rect x="249" y="74" width="111" height="42" rx="8" fill="#b9ddd1"/><text x="304.5" y="101" fill="#193f3b">z[1]</text><rect x="368" y="74" width="111" height="42" rx="8" fill="#97cbbd"/><text x="423.5" y="101" fill="#193f3b">z[2]</text><text x="66" y="147" fill="#193f3b">开抽屉 · c</text><rect x="130" y="120" width="111" height="42" rx="8" fill="#f9e3cb"/><text x="185.5" y="147" fill="#193f3b">固定 c</text><rect x="249" y="120" width="111" height="42" rx="8" fill="#f9e3cb"/><text x="304.5" y="147" fill="#193f3b">固定 c</text><rect x="368" y="120" width="111" height="42" rx="8" fill="#f9e3cb"/><text x="423.5" y="147" fill="#193f3b">固定 c</text><text x="66" y="193" fill="#193f3b">过地形 · z</text><rect x="130" y="166" width="111" height="42" rx="8" fill="#dbede7"/><text x="185.5" y="193" fill="#193f3b">z[0]</text><rect x="249" y="166" width="111" height="42" rx="8" fill="#b9ddd1"/><text x="304.5" y="193" fill="#193f3b">z[1]</text><rect x="368" y="166" width="111" height="42" rx="8" fill="#97cbbd"/><text x="423.5" y="193" fill="#193f3b">z[2]</text><text x="66" y="239" fill="#193f3b">过地形 · c</text><rect x="130" y="212" width="111" height="42" rx="8" fill="#dbede7"/><text x="185.5" y="239" fill="#193f3b">c[0]</text><rect x="249" y="212" width="111" height="42" rx="8" fill="#b9ddd1"/><text x="304.5" y="239" fill="#193f3b">c[1]</text><rect x="368" y="212" width="111" height="42" rx="8" fill="#97cbbd"/><text x="423.5" y="239" fill="#193f3b">c[2]</text></svg></div><figcaption style="margin-top:8px;font-size:.92em">上两行对应抽屉的三个动作时刻，下两行用地形任务的连续三步作对照。下标表示可以随时间变化，不要求相邻数值一定不同。</figcaption></figure>
 
 **训练 System 0 时**，有配好场景的参考动作。开抽屉的手部轨迹可以送进意图编码器，帮助控制器学习接近、接触和向后拉。这里要回答的是控制器能接受什么条件。
 
