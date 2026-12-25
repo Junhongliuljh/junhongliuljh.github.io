@@ -35,18 +35,7 @@ SuperSONIC 把这段分工放在视觉策略 System 1 和全身控制器 System 
 
 <figure id="ss-4.1" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 332" role="img" aria-label="一个控制步里，谁负责什么？" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 4.1　一个控制步里，谁负责什么？</text><rect x="79" y="50" width="342" height="42" rx="8" fill="#dae7f6"/><text x="250" y="77" fill="#193f3b">System 1 预测的动作片段 · 取第 t 步</text><path d="M250 92V106H86V123M250 106V123M250 106H414V123" stroke="#507973" fill="none" stroke-width="2"/><rect x="6" y="123" width="160" height="42" rx="8" fill="#d4ebe4"/><text x="86" y="150" fill="#193f3b">运动 z · 64 维</text><rect x="170" y="123" width="160" height="42" rx="8" fill="#f9e3cb"/><text x="250" y="150" fill="#193f3b">意图 c · 32 维</text><rect x="334" y="123" width="160" height="42" rx="8" fill="#dae7f6"/><text x="414" y="150" fill="#193f3b">左右夹爪命令</text><path d="M86 165V178H250V165M168 178V194M414 165V266" stroke="#507973" fill="none" stroke-width="2"/><rect x="9" y="194" width="318" height="42" rx="8" fill="#d4ebe4"/><text x="168" y="221" fill="#193f3b">控制解码器 + 当前本体观测</text><text x="168" y="259" fill="#193f3b">↓</text><rect x="9" y="268" width="318" height="42" rx="8" fill="#d4ebe4"/><text x="168" y="295" fill="#193f3b">29 个身体关节目标</text><rect x="334" y="268" width="160" height="42" rx="8" fill="#dae7f6"/><text x="414" y="295" fill="#193f3b">两个夹爪</text></svg></div><figcaption style="margin-top:8px;font-size:.92em">自主执行时的数据流。橙色分支占 32 维，是否使用随时间变化的监督标签取决于任务。</figcaption></figure>
 
-~~~python
-# 执行伪代码，只展开一个控制步
-plan = system1.predict(images, instruction, target, history)
-z, c, left, right = plan[t]
-
-# 同一行计划，换了身体状态，解码结果也可能变
-body = robot.read_proprioception()
-q_cmd = control_decoder(z, c, body)
-robot.send(body=q_cmd, grippers=(left, right))
-~~~
-
-这里有两处容易数错。第一，表里写作 z 的 Motion Token 实际由两个 32 维向量组成，c 是另一个 32 维向量。第二，左右夹爪另有各自的控制命令。96 维只算身体控制用的表示，不能把夹爪闭合的时刻漏掉。
+这里有两处容易数错。第一，图中的 Motion Token（z） 实际由两个 32 维向量组成，c 是另一个 32 维向量。第二，左右夹爪另有各自的控制命令。96 维只算身体控制用的表示，不能把夹爪闭合的时刻漏掉。
 
 我也不会把前 32 维理解成上半身、后 32 维理解成下半身。报告规定了向量的形状，具体怎样分配信息由训练决定。想知道 z 能表达什么，最直接的办法是回去看生成它的编码器读过哪些数据。
 
@@ -56,21 +45,7 @@ robot.send(body=q_cmd, grippers=(left, right))
 
 构造机器人运动表示时，编码器从当前时刻开始，每隔 0.1 秒读一帧参考运动，一共读十帧。每帧包含 29 个关节角、29 个关节速度和 6 个表示根节点朝向的数。朝向相对于机器人当前的航向表达。把这十帧排起来，输入就是 **10 × (29 + 29 + 6) = 640 维**。
 
-我用下面这段伪代码记它的索引。假定参考已经按 50 Hz 采样，而且片段末尾有足够的未来帧。
-
-~~~python
-# System 0 训练时，从已知参考构造运动指令
-def motion_at(ref, t, heading):
-    frames = []
-    for k in range(10):
-        f = ref[t + 5 * k]  # 5 个控制步 = 0.1 秒
-        rot = rotation_6d(relative_to(f.root, heading))
-        frames.append(concat(f.q, f.dq, rot))
-    latent = robot_encoder(flatten(frames))  # 640 → 64
-    return fsq(latent)
-~~~
-
-如果 t 是第 100 帧，读的就是第 100、105、110 帧，一直到第 145 帧。过了 20 毫秒，下一个窗口从第 101 帧开始。两个窗口覆盖的时间高度重叠，采到的帧却错开了一格。
+以 50 Hz 的参考轨迹为例，如果 t 是第 100 帧，读的就是第 100、105、110 帧，一直到第 145 帧。过了 20 毫秒，下一个窗口从第 101 帧开始。两个窗口覆盖的时间高度重叠，采到的帧却错开了一格。
 
 所以我的答案是，**一组 z 用在一个控制时刻，但形成这组数的依据是一段运动。** 它能让身体在手碰到把手之前就开始为后退做准备。也正因为如此，拿 64 维和当前 29 个关节目标直接比较，很容易把时间信息算丢。
 
@@ -114,22 +89,7 @@ def motion_at(ref, t, heading):
 
 我习惯了语言模型里的 Token，看到这个词，第一反应是去找哪一个编号代表「拉抽屉」。在这里找不到这样的动作词典。SuperSONIC 使用有限标量量化（FSQ），把编码器输出的各个坐标限制在一定范围，再分别舍入到 32 个等级之一。
 
-下面用一个归一化到 [0, 1] 的坐标说明舍入规则。实际编码器还会先对输入限幅。
-
-~~~python
-# 简化的单坐标量化，档位从 0 到 31
-from math import floor
-
-def level(x):
-    x = min(1.0, max(0.0, x))
-    return floor(31 * x + 0.5)
-
-for x in (0.300, 0.305, 0.307, 0.320):
-    print(x, level(x))
-# 依次得到 9、9、10、10
-~~~
-
-从 0.300 到 0.305，连续值变了，编号没变。再往右挪 0.002，反而跳了一档。真正的动作表示里有许多这样的坐标，控制解码器一起读取它们。我不能指着其中某一档说，右手就会多走一厘米。
+只要两个值落在同一个量化区间，编码后的等级就相同。跨过区间边界，哪怕只动一点也会换档。控制解码器会一起读取这些坐标，所以我不能指着其中某一档说，右手就会多走一厘米。
 
 这个设计让两种上层模型都能利用同一套表示。分组自回归路线可以对身体动作的每个坐标预测 32 档的分类分数。流匹配路线可以把量化后的数值排成向量序列，学习从噪声生成动作。两者给身体控制器提供的接口相同，生成这组数的过程却很不同。
 
@@ -169,18 +129,7 @@ if has_human_pair:
 
 **训练 System 1 模仿视觉示范时**，要给每一步准备监督标签。报告明确写到，在这些视觉任务里，只有地形穿越保留了随时间变化的意图标签。抓取、开抽屉、开门、导航等使用固定的意图目标。这个细节在[第 5.4.2 节](https://nvlabs.github.io/SuperSONIC/SuperSONIC_v0.pdf#page=33)和[附录 D.3](https://nvlabs.github.io/SuperSONIC/SuperSONIC_v0.pdf#page=104)都能找到。
 
-~~~python
-# 示意视觉示范的标签构造，省略旧控制器数据的适配
-z = motion_labels(demo)
-if task == "terrain_traversal":
-    c = intention_labels(demo)
-else:
-    c = repeat(fixed_intention, steps=len(z))
-
-targets = zip(z, c, demo.left_grip, demo.right_grip)
-~~~
-
-我会把抽屉这一行想成三个瞬间。接近时，右臂向前伸，夹爪张开。握住时，手腕短暂停留，夹爪闭合。拉开时，手臂往回收，脚向后让。即使三行 c 的示范目标完全相同，z 和夹爪命令仍然可以变化，控制器每一步读到的身体状态也在变化。
+我把一次开抽屉的动作拆成三个瞬间。接近时，右臂向前伸，夹爪张开。握住时，手腕短暂停留，夹爪闭合。拉开时，手臂往回收，脚向后让。即使这三个时刻的 c 的示范目标完全相同，z 和夹爪命令仍然可以变化，控制器每一步读到的身体状态也在变化。
 
 所以，把手往右移五厘米，视觉点和相机画面依然有用。它们可以改变 System 1 预测的运动，进而改变手接近把手的方向。只看 Intention 这个名字，就把所有空间修正都归给它，会漏掉这条路径。反过来，固定的是示范学习的标签，也不能据此断言模型在任何推理或后训练阶段的实际输出都逐位恒定。
 
