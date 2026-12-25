@@ -167,4 +167,4 @@ SONIC 的奖励已经包含根节点误差，所以把它概括成「只管姿�
 
 ---
 
-[← 第一章 · 整体架构](/supersonic/architecture/)　·　[返回系列目录](/supersonic/)
+[← 第一章 · 整体架构](/supersonic/architecture/)　·　[返回系列目录](/supersonic/)　·　[第三章 · System 0 的训练 →](/supersonic/system-0-training/)
