@@ -38,17 +38,18 @@ tags: [SuperSONIC, 具身智能, 全身控制]
 
 这里有一个值得单独看的分支。System 1 交给 System 0 的是全身动作相关的两类表示，左右夹爪的开合另有命令。比如抓把手时，手腕要先靠近，夹爪要在合适的时刻闭合，然后身体才往后移。光知道手腕沿什么路径走，推不出夹爪在哪一帧该合上。
 
-为了把这点记清楚，我把整条链路压缩成一段接口伪代码。下面只画出第一次交接，后面再把持续执行的部分展开。
+我把一次规划和随后的控制步放在一起。注意循环里每一步都要重新读身体状态，即便上层还没换计划。
 
 ~~~python
 # 伪代码，收到一次视觉操作请求
 skill, point = planner.choose(scene, request)
 plan = system1.predict(skill, point, images, body_history)
 
-# 先看这段计划的第一个控制步
-motion, intention, left, right = plan[0]
-q_cmd = system0(body_now, motion, intention)
-robot.send(body=q_cmd, grippers=(left, right))
+# 只执行当前计划仍然有效的部分，切换计划时重新对齐时间
+for motion, intention, left, right in active_prefix(plan):
+    body_now = robot.read_proprioception()
+    q_cmd = system0(body_now, motion, intention)
+    robot.send(body=q_cmd, grippers=(left, right))
 ~~~
 
 要是机器人能把手送到把手附近，却总在碰到之前就闭合，我会先把夹爪命令和手腕到达时刻画在一起。同样是抓空，这类问题和脚没站到位的排查路线已经分开了。
@@ -61,20 +62,7 @@ robot.send(body=q_cmd, grippers=(left, right))
 
 还有个容易忽略的问题。人点完以后，机器人往前挪了一步，原来的像素很可能已经落到柜门的木板上了。项目在这类操作中用 TAPNext++ 跟踪目标点。头部相机能看到手、柜门和周边的相对关系，手伸到把手前挡住视线时，腕部相机还能补充近处的画面。
 
-我会把「重找目标」和「跟住目标」分开。机器人换了视角，把手还在，应该继续跟踪。门已开够，现在要捡瓶子，就该换一个目标。下面是我检查日志时用的思路，跟踪失效后的处理是示意。
-
-~~~python
-# 伪代码，跟踪只在当前技能内延续
-track = start_track(head_image, selected_pixel)
-while skill_is_active():
-    head, wrists, body = observe()
-    point, visible = track.update(head)
-    if not visible:
-        request_target_check()
-        break
-    plan = system1.predict(skill, point, (head, wrists), body)
-    offer_new_plan(plan)
-~~~
+我会把「重找目标」和「跟住目标」分开。机器人换了视角，把手还在，应该继续跟踪。门已开够，现在要捡瓶子，就该换一个目标。
 
 这个接口也有适用范围。上楼梯时，项目用画面上方中央的固定标记提示前进方向，台阶的边缘和高度由感知策略自己读，操作员不必逐级点落脚点。纯文本生成动作又可以只看文字和近期身体状态。把所有技能都写成「找一个需要跟踪的物体」，就解释不了这两种情况。
 
@@ -98,22 +86,7 @@ while skill_is_active():
 
 重叠意味着两份计划都对同一段未来作了预测。新的观测让模型有机会改掉后面 70 步的安排。真正执行时还要考虑推理延迟和交接处的动作连续性。这里的 10 步是我选来算时间的例子，不能用它推断项目的实际重规划频率。
 
-我用 Python 的整数步号标出交接点。这里每个步号代表一段 20 毫秒的控制区间，省去了小数时间戳的比较。
-
-~~~python
-hz = 50
-switch = 10  # 假设执行 10 步后切换
-old = range(80)                 # 0 到 79
-new = range(switch, switch + 80)  # 10 到 89
-shared = set(old) & set(new)
-print(len(shared), len(shared) / hz)  # 70 1.4
-
-# 在全局第 12 步，两份计划各该查哪一项？
-step = 12
-print(old.index(step), new.index(step))  # 12 2
-~~~
-
-最后一行是我真正想检查的地方。新计划的第 0 项对应全局第 10 步。如果切换后还用全局下标 12 去取新计划，就会提前用到第 22 步的动作，整整早了 0.2 秒。
+切换计划时，我会先对齐两个时间起点。新计划的第 0 项对应全局第 10 步，所以到了全局第 12 步，该取新计划的第 2 项。要是直接取第 12 项，机器人就会提前 0.2 秒执行第 22 步的动作。
 
 ### 如果计划到得晚了呢？
 
@@ -140,27 +113,6 @@ print(old.index(step), new.index(step))  # 12 2
 这 35 厘米描述的是目标相对骨盆的位置。机器人能否一步够到，还要看当时的支撑脚和身体姿态。
 
 如果机器人同时转了身，减完位置还要做一次旋转。举个例子，原本正前方的固定目标，在机器人原地向左转了 90 度后，就到了身体右侧。目标没动，控制器需要接收的方向却完全变了。
-
-把这个例子扩展到平面上，我用两个分量表示目标相对身体的位置，第一项向前，第二项向左，单位都是厘米。
-
-~~~python
-from math import cos, sin, radians
-
-def body_goal(x, y, yaw_deg):
-    # 世界坐标中的目标固定在 (30, 0)
-    dx, dy = 30 - x, 0 - y
-    a = radians(yaw_deg)
-    # 把位移分别投影到身体的前方和左方
-    forward = dx * cos(a) + dy * sin(a)
-    left = -dx * sin(a) + dy * cos(a)
-    return round(forward, 2), round(left, 2)
-
-print(body_goal(-5, 0, 0))  # (35.0, 0.0)
-print(body_goal(5, 0, 0))   # (25.0, 0.0)
-print(body_goal(0, 0, 90))  # (0.0, -30.0)
-~~~
-
-我会用最后一行检查旋转方向。人向左转，原先正前方的台阶就应该在右手边。如果第二项算出了正 30，我会先检查自己是不是把坐标变换的方向写反了。
 
 [官方地形穿越仿真消融](https://nvlabs.github.io/SuperSONIC/) 里，最让我在意的是两行结果之间的差异。
 
