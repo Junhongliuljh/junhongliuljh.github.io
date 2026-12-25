@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "从两个位置开始，手算一次 Attention"
-description: "一个位置和 Query 的点积明明是 0，为什么还有 27% 的权重？我用同一组数字手算、拖动分数，再把它扩展成一张因果注意力矩阵。"
+description: "匹配分数为零的位置为什么还有 27% 的权重？从两个位置的手算开始，用 Python 和 PyTorch 区分分数为零、Value 清零和因果掩码。"
 tags: [LLM, Transformer]
 ---
 
@@ -27,8 +27,6 @@ tags: [LLM, Transformer]
 | B | [0, 0, 0, 0] | [0, 10] | 0 |
 
 A 那个 2 很好算，前两个分量各贡献了 1，后两个分量都是 0。B 的 Key 恰好是零向量，所以无论拿什么 Query 和它点积，分数都是 0。可 B 的 Value 明明还有一个 10。接下来要确定的是，这个 10 最终能留下多少。
-
-<figure id="ss-a.1" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 255" role="img" aria-label="同一行权重，分两路取值" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 1　同一行权重，分两路取值</text><rect x="135" y="51" width="230" height="44" rx="9" fill="#d4ebe4"/><text x="250" y="79" fill="#193f3b">Query   [1, 1, 1, 1]</text><text x="124" y="119" fill="#193f3b">↓ 对照 Key A</text><text x="376" y="119" fill="#193f3b">↓ 对照 Key B</text><rect x="13" y="129" width="222" height="44" rx="9" fill="#dae7f7"/><text x="124" y="157" fill="#193f3b">点积 2  →  缩放后 1</text><rect x="265" y="129" width="222" height="44" rx="9" fill="#fae6cb"/><text x="376" y="157" fill="#193f3b">点积 0  →  缩放后 0</text><text x="250" y="201" fill="#193f3b">两个分数一起做 Softmax</text><text x="124" y="236" fill="#193f3b">73.1% × [10, 0]</text><text x="376" y="236" fill="#193f3b">26.9% × [0, 10]</text></svg></div><figcaption style="margin-top:8px;font-size:.92em">Key 参与计算分数，Value 参与最后的加权求和。两侧权重使用同一个分母。</figcaption></figure>
 
 我特意把 Query 和 Key 写成四维，把 Value 写成二维。点积要求 Query 和 Key 的最后一维对得上。到了取值时，每个位置已经只剩一个标量权重，它可以乘到任意长度的 Value 上，只要各位置的 Value 维度一致，结果就能相加。
 
@@ -84,15 +82,11 @@ print([round(x, 4) for x in out])  # [7.3106, 2.6894]
 
 最后一行计算用到了转置。第一列是两个位置分别能给第一个坐标的数 [10, 0]，第二列是 [0, 10]。这组例子过于整齐，转置前后刚好相同。为了避免代码写反了也看不出来，稍后我会换一组不对称的 Value 再验一次。
 
-## 三、拖动一个分数，看看另一个位置发生什么
+## 三、把 Value 清零，和屏蔽这个位置有什么区别？
 
-现在我固定 A 的缩放分数为 1，只改 B 的分数。可以先猜三个点。B 等于 1 时，两边是不是平分？B 等于 −1 时，它的权重会变成负数吗？把 B 屏蔽以后，A 原先那 73% 又去了哪里？
+我想让 B 不再贡献第二个坐标。最直接的办法是把它的 Value 换成 [0, 0]。另一种做法是在 Softmax 之前屏蔽 B，让它退出归一化。
 
-<figure id="ss-a.2" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 198" role="img" aria-label="把 B 的得分从 0 往下拉" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 2　把 B 的得分从 0 往下拉</text><text x="250" y="65" fill="#193f3b">A 的缩放分数固定为 1</text><rect x="30" y="84" width="440" height="23" rx="6" fill="#e2aa67"/><rect id="attbar" x="30" y="84" width="321.67" height="23" rx="6" fill="#236b60"/><text id="attweights" x="250" y="141">A 73.1%　·　B 26.9%</text><text id="attout" x="250" y="177" font-weight="bold">输出 [7.311, 2.689]</text></svg><div style="padding:0 6% 10px"><label>B 的缩放分数　<output id="attscore">0.0</output><input type="range" min="-5" max="5" step="0.1" value="0" id="attslide" style="width:100%;accent-color:#236b60"></label><label><input type="checkbox" id="attmask"> 屏蔽 B</label></div><script>(function(){function el(id){return document.getElementById("att"+id)}function update(){var s=Number(el("slide").value),a=el("mask").checked?1:1/(1+Math.exp(s-1));el("score").textContent=s.toFixed(1);el("bar").setAttribute("width",440*a);el("weights").textContent="A "+(100*a).toFixed(1)+"%　·　B "+(100*(1-a)).toFixed(1)+"%";el("out").textContent="输出 ["+(10*a).toFixed(3)+", "+(10*(1-a)).toFixed(3)+"]"}el("slide").oninput=update;el("mask").onchange=update})();</script></div><figcaption style="margin-top:8px;font-size:.92em">绿色是 A 的权重，橙色是 B 的权重。勾选屏蔽后只有 A 可见。</figcaption></figure>
-
-把 B 拉到 1，两边各分一半，输出就是 [5, 5]。再推到 2，A 的权重变成约 26.9%。A 的 Query、Key 和 Value 全都没动，最后从 A 读出的量却少了。变化来自另一个位置进入了同一个分母。
-
-把 B 拉到 −1，它仍然能分到约 11.9%。指数为正，负分也会得到正权重。勾选「屏蔽 B」，输出才变成 [10, 0]。我在做模型调试时，会把这个操作和下面另一种操作分开测试。
+这两种操作对 A 的影响不同。前者保留了 B 在分母里的那一份，后者让 A 成为唯一可见的位置。
 
 | 改动 | 权重 A、B | 输出 |
 | --- | --- | --- |
@@ -100,7 +94,7 @@ print([round(x, 4) for x in out])  # [7.3106, 2.6894]
 | 只把 B 的 Value 清零 | 0.731、0.269 | [7.311, 0] |
 | 在 Softmax 前屏蔽 B | 1、0 | [10, 0] |
 
-后两行的第二个坐标都变成了零，区别藏在第一个坐标。清空内容时，B 仍参与竞争。屏蔽它以后，A 获得了全部权重。一个位置即使自己提供的内容全是零，也能改变其他位置的贡献。
+如果只看第二个坐标，两种操作的结果都是零。要排查掩码有没有生效，我会看第一个坐标是否从 7.311 回到了 10。
 
 ### 只需要看两个分数的差吗？
 
@@ -167,7 +161,7 @@ print((weights @ v3).shape)  # torch.Size([1, 3])
 
 刚才只有一个 Query。如果一句话里有三个位置 A、B、C，让每个位置都提出自己的查询，就会得到三行分数。对自回归语言模型，训练时整句话已经摆在面前，A 却不能偷看 B 或 C。解决办法是给每一行规定不同的可见范围。
 
-<figure id="ss-a.3" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 284" role="img" aria-label="因果掩码按行限制可见范围" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 3　因果掩码按行限制可见范围</text><text x="273" y="64" fill="#193f3b">被读取的位置（Key）</text><text x="155" y="94" fill="#193f3b">A</text><text x="57" y="134" fill="#193f3b">查询 A</text><rect x="102" y="106" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="155" y="134" fill="#193f3b">可见</text><rect x="221" y="106" width="106" height="44" rx="9" fill="#e3e6e6"/><text x="274" y="134" fill="#193f3b">屏蔽</text><rect x="340" y="106" width="106" height="44" rx="9" fill="#e3e6e6"/><text x="393" y="134" fill="#193f3b">屏蔽</text><text x="274" y="94" fill="#193f3b">B</text><text x="57" y="188" fill="#193f3b">查询 B</text><rect x="102" y="160" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="155" y="188" fill="#193f3b">可见</text><rect x="221" y="160" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="274" y="188" fill="#193f3b">可见</text><rect x="340" y="160" width="106" height="44" rx="9" fill="#e3e6e6"/><text x="393" y="188" fill="#193f3b">屏蔽</text><text x="393" y="94" fill="#193f3b">C</text><text x="57" y="242" fill="#193f3b">查询 C</text><rect x="102" y="214" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="155" y="242" fill="#193f3b">可见</text><rect x="221" y="214" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="274" y="242" fill="#193f3b">可见</text><rect x="340" y="214" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="393" y="242" fill="#193f3b">可见</text></svg></div><figcaption style="margin-top:8px;font-size:.92em">每行对应一次查询。A 只能读 A，B 能读 A 和 B，C 能读全部三个位置。</figcaption></figure>
+<figure id="ss-a.3" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 284" role="img" aria-label="因果掩码按行限制可见范围" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 1　因果掩码按行限制可见范围</text><text x="273" y="64" fill="#193f3b">被读取的位置（Key）</text><text x="155" y="94" fill="#193f3b">A</text><text x="57" y="134" fill="#193f3b">查询 A</text><rect x="102" y="106" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="155" y="134" fill="#193f3b">可见</text><rect x="221" y="106" width="106" height="44" rx="9" fill="#e3e6e6"/><text x="274" y="134" fill="#193f3b">屏蔽</text><rect x="340" y="106" width="106" height="44" rx="9" fill="#e3e6e6"/><text x="393" y="134" fill="#193f3b">屏蔽</text><text x="274" y="94" fill="#193f3b">B</text><text x="57" y="188" fill="#193f3b">查询 B</text><rect x="102" y="160" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="155" y="188" fill="#193f3b">可见</text><rect x="221" y="160" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="274" y="188" fill="#193f3b">可见</text><rect x="340" y="160" width="106" height="44" rx="9" fill="#e3e6e6"/><text x="393" y="188" fill="#193f3b">屏蔽</text><text x="393" y="94" fill="#193f3b">C</text><text x="57" y="242" fill="#193f3b">查询 C</text><rect x="102" y="214" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="155" y="242" fill="#193f3b">可见</text><rect x="221" y="214" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="274" y="242" fill="#193f3b">可见</text><rect x="340" y="214" width="106" height="44" rx="9" fill="#d4ebe4"/><text x="393" y="242" fill="#193f3b">可见</text></svg></div><figcaption style="margin-top:8px;font-size:.92em">每行对应一次查询。A 只能读 A，B 能读 A 和 B，C 能读全部三个位置。</figcaption></figure>
 
 我把前面那次手算放在第二行。让 B 的查询仍然是四个 1，A 和 B 的 Key 保持不变。再给未来的 C 一个很大的匹配分，以及一个显眼的 Value。这样只要屏蔽出了问题，第二行输出就会立刻变样。
 
