@@ -64,6 +64,19 @@
       .bottom{margin-top:76px;border-top:1px solid var(--line);padding:24px 0 30px;font-size:13px}
       @media(max-width:680px){.top{padding:20px 0}.brand{font-size:19px;gap:6px}.brand svg{width:23px}nav{gap:12px;font-size:13px}.intro{padding:46px 0;position:relative}.intro p{font-size:15px}.intro h1{font-size:42px}#field{position:absolute;right:0;top:47px;width:25%;opacity:.75}.section-head h2{font-size:19px}.search input{width:114px}.note{padding:24px 0}.note a:after{display:none}.post-content{font-size:16px}.bottom{margin-top:54px}}
       @media(max-width:440px){#field{display:none}.brand svg{display:none}nav{gap:9px}.intro h1{font-size:44px}}
+      .article-toc{border:1px solid var(--line);border-radius:9px;margin:22px 0 28px;background:color-mix(in srgb,var(--soft) 40%,var(--bg));font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+      .article-toc summary{cursor:pointer;padding:12px 18px;font-size:16px;font-weight:600;list-style:none;display:flex;align-items:center;gap:10px}
+      .article-toc summary::-webkit-details-marker{display:none}
+      .article-toc summary::before{content:'';width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:3px}
+      .article-toc[open] summary::before{transform:rotate(45deg) translateY(-2px)}
+      .article-toc summary:hover,.article-toc li::marker{color:var(--accent)}
+      .article-toc summary:focus-visible,.article-toc a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+      .article-toc ul{margin:0;padding:0 0 0 1.35em;list-style:disc}
+      .article-toc ul ul{list-style:circle;font-size:.95rem}
+      .article-toc [role=navigation]{padding:0 18px 14px}
+      .article-toc a{display:inline-block;padding:3px 0;text-decoration:none}
+      .article-toc a:hover,.article-toc a:focus-visible{text-decoration:underline}
+      .post-content :is(h2,h3,h4,h5,h6){scroll-margin-top:24px}
     </style>
     <script>
       const root = document.documentElement;
@@ -97,6 +110,51 @@
         try { localStorage.setItem('jl-theme', dark ? 'dark' : 'light'); } catch {}
       });
     </script>
+    {% if page.layout == 'post' %}
+    <script>
+      (() => {
+        const body = document.querySelector('article.post .post-content');
+        if (!body) return;
+        const headings = body.querySelectorAll('h2,h3,h4,h5,h6');
+        if (!headings.length) return;
+        const toc = document.createElement('details');
+        toc.className = 'article-toc';
+        const summary = document.createElement('summary');
+        summary.textContent = '本文目录';
+        const nav = document.createElement('div');
+        nav.setAttribute('role', 'navigation');
+        nav.setAttribute('aria-label', summary.textContent);
+        toc.append(summary, nav);
+
+        // Attach each heading to the nearest preceding heading of lower rank.
+        const stack = [{ level: 0, item: nav }];
+        headings.forEach((heading, index) => {
+          const label = heading.textContent.trim();
+          if (!label) return;
+          if (!heading.id) {
+            let id = 'section-' + (index + 1);
+            while (document.getElementById(id)) id += '-';
+            heading.id = id;
+          }
+          const level = Number(heading.tagName.slice(1));
+          while (stack[stack.length - 1].level >= level) stack.pop();
+          const parent = stack[stack.length - 1];
+          if (!parent.list) {
+            parent.list = document.createElement('ul');
+            parent.item.append(parent.list);
+          }
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          link.href = '#' + encodeURIComponent(heading.id);
+          link.textContent = label;
+          item.append(link);
+          parent.list.append(item);
+          stack.push({ level, item });
+        });
+        if (nav.childElementCount) body.before(toc);
+      })();
+    </script>
+    {% endif %}
     {% if page.math %}<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>{% endif %}
   </body>
 </html>
