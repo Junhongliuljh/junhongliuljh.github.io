@@ -24,7 +24,7 @@ SuperSONIC 在 Isaac Lab 里让同一套全身控制策略练习走路、过台�
 
 如果数据里只有人体骨架，我可以知道哪一帧手到了把手附近，哪一帧右脚向后撤。可要重现一次开门，还得知道铰链在哪边、门扇初始开了多少、把手转到什么程度才会解锁。把一段向左让路的动作配给一扇反向开启的门，手脚跟踪得越忠实，越有可能挡住门扇。
 
-我会把一条可用的场景交互样本拆成下面三部分。字段名是方便读图的示意，具体可用的物体轨迹随任务而变。
+我会把一条可用的场景交互样本拆成下面三部分。字段名是为了说明数据结构而取的，具体可用的物体轨迹随任务而变。
 
 | 信息 | 开门时我会找什么 | 用来做什么 |
 | --- | --- | --- |
@@ -156,17 +156,11 @@ for task, critic in critics.items():
 
 为什么连价值估计也要分开？想象开门的机器人正在后退，手还停在原处。把手被压下、门锁已释放，和手从把手上滑脱，这两种状态接下来的成功机会相差很大。开门的价值网络可以利用这些物体信息。负责过台阶的价值网络，关心的却可能是支撑脚离踏面边缘还有多少距离。
 
-下面只用一次减法看估值会怎样影响学习信号。假设一次开门回报为 45，开门前估计能拿 40，实际就比预期高 5。把滑块推到 65，任务本身没变，按这个估计却低了 20。
-
-<figure id="ss-3.3" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 189" role="img" aria-label="开门回报固定为 45，改变预期" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 3.3　开门回报固定为 45，改变预期</text><text x="250" y="66" fill="#193f3b">低于预期　　　　　0　　　　　高于预期</text><rect x="50" y="91" width="400" height="12" rx="6" fill="#d5dfdb"/><rect id="gain3" x="250" y="87" width="40" height="20" rx="4" fill="#26776a"/><path d="M250 78v38" stroke="#173a37" stroke-width="2"/><text id="val3" x="250" y="157" font-weight="bold" font-size="22">45 − 40 = +5</text></svg><label style="display:block;padding:0 5% 12px">开门前的价值估计（20 到 70）<input id="base3" type="range" min="20" max="70" value="40" style="width:100%;accent-color:#26776a"></label><script>(function(){var s=document.getElementById("base3"),b=document.getElementById("gain3"),v=document.getElementById("val3");s.oninput=function(){var a=45-Number(s.value);b.setAttribute("x",250+8*Math.min(0,a));b.setAttribute("width",8*Math.abs(a));b.setAttribute("fill",a>=0?"#26776a":"#b65321");v.textContent="45 − "+s.value+" = "+(a>0?"+":"")+a;};})();</script></div><figcaption style="margin-top:8px;font-size:.92em">教学算例。滑块只改价值估计，机器人做过的动作和获得的回报始终相同。</figcaption></figure>
-
-这个算例故意把优势简化成「回报减估值」。真实更新还要综合多步奖励和一批样本。共享价值网络如果也拿到了充分的上下文，同样可能分清不同任务。SuperSONIC 选择让每类任务分别拟合价值，同时把更新身体策略的信号合起来。训练时多维护几套网络，真机上只需运行控制所需的部分。
+共享价值网络如果能拿到充分的上下文，也可能分清不同任务。SuperSONIC 选择让每类任务分别拟合价值，再合并各任务的学习信号来更新身体策略。训练时多维护几套网络，真机上只需运行控制所需的部分。
 
 ## 五、24 分钟的开门动作，为什么分到 16 张 GPU？
 
 表里最让我意外的是 0.40 小时。把这 24 分钟放进约 3,328 小时的参考库，按时长均匀抽一个时刻，落到开门片段的概率只有约 0.012%。我按这个比例做了一次反推。
-
-<figure id="ss-3.4" style="margin:2em 0"><div style="background:#f2f7f5;border-radius:14px;color:#193f3b;padding:10px"><svg style="width:100%;display:block" viewBox="0 0 500 247" role="img" aria-label="每个方格代表 16 张 GPU" font-family="sans-serif" font-size="16" fill="#193f3b" text-anchor="middle"><text x="250" y="30" font-weight="bold" font-size="18">图 3.4　每个方格代表 16 张 GPU</text><rect x="26" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="51" y="84" fill="white">运动</text><rect x="83" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="108" y="84" fill="white">运动</text><rect x="140" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="165" y="84" fill="white">运动</text><rect x="197" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="222" y="84" fill="white">运动</text><rect x="254" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="279" y="84" fill="white">运动</text><rect x="311" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="336" y="84" fill="white">运动</text><rect x="368" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="393" y="84" fill="white">运动</text><rect x="425" y="54" width="50" height="47" rx="6" fill="#26776a"/><text x="450" y="84" fill="white">运动</text><rect x="26" y="108" width="50" height="47" rx="6" fill="#446993"/><text x="51" y="138" fill="white">抓放</text><rect x="83" y="108" width="50" height="47" rx="6" fill="#446993"/><text x="108" y="138" fill="white">抓放</text><rect x="140" y="108" width="50" height="47" rx="6" fill="#695999"/><text x="165" y="138" fill="white">地形</text><rect x="197" y="108" width="50" height="47" rx="6" fill="#695999"/><text x="222" y="138" fill="white">地形</text><rect x="254" y="108" width="50" height="47" rx="6" fill="#edc28a"/><text x="279" y="138" fill="#382816">椅子</text><rect x="311" y="108" width="50" height="47" rx="6" fill="#edc28a"/><text x="336" y="138" fill="#382816">抽屉</text><rect x="368" y="108" width="50" height="47" rx="6" fill="#aa4c1c"/><text x="393" y="138" fill="white">开门</text><rect x="425" y="108" width="50" height="47" rx="6" fill="#edc28a"/><text x="450" y="138" fill="#382816">冰箱</text><text x="250" y="193" fill="#193f3b">16 格 × 16 张 × 2,048 个环境</text><text x="250" y="222" fill="#193f3b">共 524,288 个并行环境</text></svg></div><figcaption style="margin-top:8px;font-size:.92em">按训练配置等比例绘制。开门只占一格，却拥有 32,768 个并行环境。</figcaption></figure>
 
 ~~~python
 hours = [1882.9, 1331.4, 108.1, 4.2, 0.45, 0.40, 0.38]
