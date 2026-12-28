@@ -147,4 +147,4 @@ if has_human_pair:
 
 延伸阅读　[SuperSONIC 项目演示](https://nvlabs.github.io/SuperSONIC/) · [控制器架构与训练目标](https://nvlabs.github.io/SuperSONIC/SuperSONIC_v0.pdf#page=21) · [输入维度及脚注](https://nvlabs.github.io/SuperSONIC/SuperSONIC_v0.pdf#page=99)
 
-[← 第三章 · System 0 的训练](/supersonic/system-0-training/)　·　[返回系列目录](/supersonic/)
+[← 第三章 · System 0 的训练](/supersonic/system-0-training/)　·　[返回系列目录](/supersonic/)　·　[第五章 · 数据生产 →](/supersonic/data-production/)
